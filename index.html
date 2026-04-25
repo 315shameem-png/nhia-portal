@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NHIA Academic Portal</title>
+  
+  <script>
+    // ⚠️ താങ്കളുടെ പുതിയ ഗൂഗിൾ ആപ്പ്സ് സ്ക്രിപ്റ്റ് ലിങ്ക് ഇവിടെ നൽകുക!
+    const API_URL = "https://script.google.com/macros/s/AKfycbykW60QssxUYh_QQmCbHXCPFUMQ0VJgQkxmJATgesQTp1G57h2i4OpJBOYl_I1BQcXs/exec"; 
+
+    const google = { script: { run: {
+      withSuccessHandler: function(s) {
+        return { withFailureHandler: function(f) {
+          return new Proxy({}, { get: (target, name) => (...args) => {
+            if (!navigator.onLine && ['saveBulkMarks', 'saveAttendanceBulk', 'saveDonationWide', 'saveActivityPointsBulk'].includes(name)) {
+                saveOffline(name, args[0]); if(s) s("Saved Offline!"); return;
+            }
+            fetch(API_URL, { redirect: "follow", method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({ method: name, args: args }) })
+            .then(res => res.json()).then(res => { if(res.status === 'success') { if(s) s(res.data); } else if(f) f(res.message); })
+            .catch(err => { if(f) f(err); });
+          } });
+        } };
+      }
+    } } };
+  </script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body { background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); font-family: 'Poppins', sans-serif; padding: 20px; }
+    .main-card { border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); background: white; padding: 30px; }
+    .nav-pills .nav-link { border-radius: 30px; font-weight: 600; margin: 0 5px; color: #555; background:#f0f2f5;}
+    .nav-pills .nav-link.active { background: #0d6efd !important; color: white !important; }
+    .btn { border-radius: 10px; font-weight: 600; transition: 0.3s; }
+    .mark-input { width: 70px; text-align: center; border-radius: 5px; border: 1px solid #ccc; font-weight:bold; color:#0d6efd;}
+    
+    #pdfTemplate { background: white; padding: 20px; border: 2px solid #000; font-family: 'Times New Roman', serif; color: black; }
+    .info-table, .marks-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+    .info-table td, .marks-table th, .marks-table td { border: 1px solid #000; padding: 6px; font-size: 13px; color: black; }
+    .marks-table th { background: #f2f2f2 !important; font-weight: bold; }
+    .failed-text { color: #dc3545 !important; font-weight: bold; }
+    
+    .install-btn { position: fixed; bottom: 20px; right: 20px; border-radius: 50px; background: #333; color: white; padding: 10px 20px; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index:999;}
+    #networkAlert { position: fixed; top: 0; left: 0; width: 100%; z-index: 9999; border-radius: 0; display: none; }
+  </style>
+</head>
+<body>
+
+<div id="networkAlert" class="alert text-center fw-bold shadow-sm"></div>
+<button class="install-btn" onclick="alert('To install: Open browser menu (3 dots) and select Add to Home Screen')">📱 Install App</button>
+
+<div class="container" style="max-width: 1000px;">
+  <div class="main-card">
+    <img src="https://i.postimg.cc/rmfb9MFz/IMG-20260402-WA0064.jpg" style="width:100px; display:block; margin:auto;">
+    <h3 class="text-center fw-bold mt-3 mb-4 text-primary">NHIA ACADEMIC PORTAL</h3>
+
+    <ul class="nav nav-pills justify-content-center mb-4" id="pills-tab">
+      <li class="nav-item"><button class="nav-link active" onclick="showTab('staff')">Staff Login</button></li>
+      <li class="nav-item"><button class="nav-link" onclick="showTab('parent')">Parent Portal</button></li>
+    </ul>
+
+    <div id="staffSec">
+       <div id="loginBox" class="mx-auto p-4 bg-light rounded shadow-sm" style="max-width:350px; border:1px solid #ddd;">
+          <input type="email" id="email" class="form-control mb-3" placeholder="Email ID">
+          <input type="password" id="pass" class="form-control mb-3" placeholder="Password">
+          <button class="btn btn-primary w-100" onclick="login()">LOGIN</button>
+       </div>
+       <div id="portal" style="display:none;">
+          <div class="alert alert-info d-flex justify-content-between align-items-center fw-bold">
+            <span id="userDisp"></span>
+            <button class="btn btn-sm btn-danger" onclick="location.reload()">Logout</button>
+          </div>
+          <div id="dynamicContent"></div>
+       </div>
+    </div>
+
+    <div id="parentSec" style="display:none;">
+       <div class="input-group mb-4 mx-auto shadow-sm rounded-pill overflow-hidden" style="max-width:400px; border:2px solid #0d6efd;">
+          <input type="text" id="admInp" class="form-control border-0 px-4" placeholder="Admission Number">
+          <button class="btn btn-primary rounded-0 px-4" onclick="getGradeCard()">View Card</button>
+       </div>
+       <div id="gradeCardArea" style="display:none; overflow-x:auto;">
+          <div id="pdfTemplate">
+             <div class="text-center border-bottom pb-2 mb-3">
+                <h4 class="m-0 fw-bold">Noorul Hidaya Islamic Academy</h4>
+                <p class="m-0 small">Academic Year 2026-27 | Half Year CCE Card</p>
+             </div>
+             <table class="info-table">
+                <tr><td><b>Ad No:</b> <span id="resAdm"></span></td><td><b>Name:</b> <span id="resName" style="text-transform:uppercase;"></span></td><td><b>Std:</b> <span id="resStd"></span></td></tr>
+             </table>
+             <table class="marks-table text-center">
+                <thead><tr><th>Subjects</th><th>W1</th><th>W2</th><th>W3</th><th>W4</th><th>Scored</th><th>Max</th><th>%</th><th>Status</th></tr></thead>
+                <tbody id="resMarks"></tbody>
+             </table>
+             <table style="width:100%; border:none; margin-top:15px;">
+                <tr>
+                  <td style="width:50%; border:none; vertical-align:top;">
+                    <table class="info-table" style="margin:0;">
+                      <tr><td>Grand Total</td><td><span id="resGrand"></span> / <span id="resMax"></span></td></tr>
+                      <tr><td>Percentage</td><td><span id="resPerc"></span>%</td></tr>
+                      <tr><td>Class Rank</td><td><span id="resCRank"></span> / <span id="resCCount"></span></td></tr>
+                      <tr><td>Campus Rank</td><td><span id="resCamRank"></span> / <span id="resCamCount"></span></td></tr>
+                      <tr><td>Failed Subjects</td><td><span id="resFail" class="failed-text"></span></td></tr>
+                    </table>
+                  </td>
+                  <td style="width:50%; border:none; vertical-align:bottom; text-align:center;">
+                    <p style="margin:0;">_________________</p><b>Principal</b>
+                  </td>
+                </tr>
+             </table>
+             <div id="pointsSection" style="display:none; margin-top:20px; border:1px solid #ccc; padding:10px;">
+                 <h6 class="text-center fw-bold bg-light p-1">Behavioral Points</h6>
+                 <div style="display:flex; justify-content:space-around; text-align:center;">
+                    <div><h5 class="text-success m-0" id="resPlusPts">0</h5><p class="small m-0">Plus</p></div>
+                    <div><h5 class="text-primary m-0 fw-bold" id="resNetPts">0</h5><p class="small m-0">Net</p></div>
+                    <div><h5 class="text-danger m-0" id="resMinusPts">0</h5><p class="small m-0">Minus</p></div>
+                 </div>
+             </div>
+             <div id="donationSection" style="display:none; margin-top:20px;">
+                 <table class="marks-table text-center" style="width:100%;">
+                   <thead><tr><th colspan="4" style="background:#fff3cd;">Monthly Fee Status</th></tr><tr><th>Month</th><th>Expected</th><th>Paid</th><th>Balance</th></tr></thead>
+                   <tbody id="resDonRows"></tbody>
+                   <tfoot><tr><th colspan="3" class="text-end">Total Pending:</th><th id="resDonTotalPending" class="failed-text text-start"></th></tr></tfoot>
+                 </table>
+             </div>
+          </div>
+          <div class="row mt-3">
+             <div class="col-6"><button class="btn btn-danger w-100" onclick="downloadPDF()">Download PDF</button></div>
+             <div class="col-6"><button class="btn btn-warning w-100" onclick="downloadJPG()">Download Image</button></div>
+          </div>
+       </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<script>
+  let userData = null;
+
+  function showTab(t) {
+    document.getElementById('staffSec').style.display = t=='staff'?'block':'none';
+    document.getElementById('parentSec').style.display = t=='parent'?'block':'none';
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  function login() {
+    if(!navigator.onLine) return alert("ഓഫ്‌ലൈൻ ആയി ലോഗിൻ ചെയ്യാൻ കഴിയില്ല!");
+    let e = document.getElementById('email').value, p = document.getElementById('pass').value;
+    document.getElementById('userDisp').innerText = "Logging in...";
+    google.script.run.withSuccessHandler(res => {
+      if(res.success) {
+        userData = res;
+        document.getElementById('loginBox').style.display = 'none';
+        document.getElementById('portal').style.display = 'block';
+        document.getElementById('userDisp').innerText = "👤 Logged in: " + res.name;
+        loadUserModule();
+      } else { alert("Invalid Login"); document.getElementById('userDisp').innerText = ""; }
+    }).withFailureHandler(err => { alert("API Error. Check Link."); }).checkLogin(e, p);
+  }
+
+  function loadUserModule() {
+    let h = "";
+    if(userData.isAdmin) {
+      h = `<div class='row g-2 mb-3'>
+           <div class='col-6'><button class='btn btn-outline-dark w-100' onclick='viewPending()'>Pending Marks</button></div>
+           <div class='col-6'><button class='btn btn-outline-dark w-100' onclick='viewPerformance()'>Top Performers</button></div>
+           <div class='col-12'><select id='sylAdmin' class='form-select mt-2 mb-2'><option value=''>-- Select Document --</option>`;
+           for(let k in userData.syllabusMap) h += `<option value="${userData.syllabusMap[k]}">${k}</option>`;
+      h += `</select><button class='btn btn-info text-white w-100' onclick='openSyl("sylAdmin")'>Open Document</button></div></div>
+           <div id='adminOutput' class='mt-3'></div>`;
+    } else {
+      h = `<label class='fw-bold small text-muted'>Select Assignment:</label>
+           <select id='assign' class='form-select mb-3 shadow-sm border-primary' onchange='loadMarkList()'><option value=''>-- Select --</option>`;
+      userData.assignments.forEach(a => h += `<option value='${JSON.stringify(a)}'>${a.className} - ${a.subject}</option>`);
+      h += `</select><div id='markListArea' style='overflow-x:auto;'></div>`;
+    }
+    document.getElementById('dynamicContent').innerHTML = h;
+  }
+
+  function loadMarkList() {
+      let val = document.getElementById('assign').value;
+      if(!val) return;
+      let d = JSON.parse(val);
+      document.getElementById('markListArea').innerHTML = "<p class='text-primary fw-bold text-center'>Loading Students...</p>";
+      google.script.run.withSuccessHandler(list => {
+          let h = `<table class='table table-bordered text-center table-sm mt-2'><thead class='table-dark'><tr><th>Adm No</th><th>Name</th><th>Marks</th></tr></thead><tbody>`;
+          let isHifz = d.subject.toUpperCase().includes("HIFZ") || d.subject.toUpperCase().includes("MIDTERM");
+          list.forEach(s => {
+             h += `<tr data-adm='${s.adm}' data-name='${s.name}'><td>${s.adm}</td><td class='text-start fw-bold'>${s.name}</td>`;
+             if(isHifz) h += `<td><input type='number' class='form-control mark-input mx-auto h-in' value='${s.marks.total}' placeholder='Max 100'></td></tr>`;
+             else h += `<td>
+                <input type='number' class='form-control form-control-sm mb-1 w1' value='${s.marks.w1}' placeholder='W1 (15)'>
+                <input type='number' class='form-control form-control-sm mb-1 w2' value='${s.marks.w2}' placeholder='W2 (20)'>
+                <input type='number' class='form-control form-control-sm mb-1 w3' value='${s.marks.w3}' placeholder='W3 (25)'>
+                <input type='number' class='form-control form-control-sm w4' value='${s.marks.w4}' placeholder='W4 (40)'>
+             </td></tr>`;
+          });
+          h += `</tbody></table><button class='btn btn-success w-100 p-2 fs-5' onclick='submitMarks()'>💾 Save Marks</button>`;
+          document.getElementById('markListArea').innerHTML = h;
+      }).getClassStudents(d.className, d.subject);
+  }
+
+  function submitMarks() {
+      let d = JSON.parse(document.getElementById('assign').value);
+      let isHifz = d.subject.toUpperCase().includes("HIFZ") || d.subject.toUpperCase().includes("MIDTERM");
+      let rows = [];
+      document.querySelectorAll("#markListArea tbody tr").forEach(tr => {
+          let adm = tr.getAttribute('data-adm'), name = tr.getAttribute('data-name');
+          if(isHifz) {
+              let v = tr.querySelector('.h-in').value; if(v!=="") rows.push({teacher:userData.email, adm, name, className:d.className, subject:d.subject, w1:v, w2:"", w3:"", w4:""});
+          } else {
+              let w1 = tr.querySelector('.w1').value, w2 = tr.querySelector('.w2').value, w3 = tr.querySelector('.w3').value, w4 = tr.querySelector('.w4').value;
+              if(w1!=="" || w2!=="" || w3!=="" || w4!=="") rows.push({teacher:userData.email, adm, name, className:d.className, subject:d.subject, w1, w2, w3, w4});
+          }
+      });
+      if(rows.length === 0) return alert("Enter marks first!");
+      
+      if(!navigator.onLine) { saveOffline('marks', rows); document.getElementById('markListArea').innerHTML = ""; return; }
+      
+      google.script.run.withSuccessHandler(m => { alert(m); document.getElementById('markListArea').innerHTML = ""; }).saveBulkMarks(rows);
+  }
+
+  function viewPending() {
+    document.getElementById('adminOutput').innerHTML = "<p>Loading...</p>";
+    google.script.run.withSuccessHandler(res => {
+      let h = "<table class='table table-bordered table-sm small text-center'><thead class='table-danger'><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Pending</th></tr></thead><tbody>";
+      res.data.forEach(r => h += `<tr><td>${r.teacher}</td><td>${r.className}</td><td>${r.subject}</td><td class='fw-bold text-danger'>${r.details}</td></tr>`);
+      document.getElementById('adminOutput').innerHTML = h + "</tbody></table>";
+    }).getPendingReport();
+  }
+
+  function viewPerformance() {
+    document.getElementById('adminOutput').innerHTML = "<p>Calculating...</p>";
+    google.script.run.withSuccessHandler(res => {
+      let h = "<h5 class='text-success fw-bold'>Top 10 Students</h5><table class='table table-bordered table-sm small text-center'><thead class='table-success'><tr><th>Rank</th><th>Name</th><th>Class</th><th>%</th></tr></thead><tbody>";
+      res.topStudents.forEach((s,i) => h += `<tr><td>${i+1}</td><td class='text-start fw-bold'>${s.name}</td><td>${s.className}</td><td>${s.perc.toFixed(1)}%</td></tr>`);
+      document.getElementById('adminOutput').innerHTML = h + "</tbody></table>";
+    }).getPerformanceReport();
+  }
+
+  function openSyl(id) {
+      let url = document.getElementById(id).value;
+      if(url) window.open(url.replace(/\s+/g, ''), '_blank');
+  }
+
+  function getGradeCard() {
+    if(!navigator.onLine) return alert("ഓഫ്‌ലൈൻ ആയി കാർഡ് എടുക്കാൻ കഴിയില്ല.");
+    let adm = document.getElementById('admInp').value;
+    google.script.run.withSuccessHandler(res => {
+      if(!res.success) return alert("Not found");
+      document.getElementById('gradeCardArea').style.display = 'block';
+      document.getElementById('resAdm').innerText = adm; document.getElementById('resName').innerText = res.studentName; document.getElementById('resStd').innerText = res.className;
+      let mh = "";
+      res.marks.forEach(m => mh += `<tr><td>${m.subject}</td><td>${m.w1}</td><td>${m.w2}</td><td>${m.w3}</td><td>${m.w4}</td><td class='fw-bold'>${m.scored}</td><td>${m.maxMark}</td><td>${m.percentage}%</td><td class='${m.status=="Failed"?"text-danger":""}'>${m.status}</td></tr>`);
+      document.getElementById('resMarks').innerHTML = mh;
+      document.getElementById('resGrand').innerText = res.grandTotal; document.getElementById('resMax').innerText = res.totalMax; document.getElementById('resPerc').innerText = res.percentage;
+      document.getElementById('resCRank').innerText = res.classRank; document.getElementById('resCCount').innerText = res.classCount;
+      document.getElementById('resCamRank').innerText = res.campusRank; document.getElementById('resCamCount').innerText = res.campusCount;
+      document.getElementById('resFail').innerText = res.failedCount;
+      
+      if(res.points.hasPoints) {
+          document.getElementById('pointsSection').style.display = 'block';
+          document.getElementById('resPlusPts').innerText = "+"+res.points.plus; document.getElementById('resMinusPts').innerText = "-"+res.points.minus; document.getElementById('resNetPts').innerText = res.points.net;
+      } else document.getElementById('pointsSection').style.display = 'none';
+
+      if(res.hasDonationData) {
+          document.getElementById('donationSection').style.display = 'block';
+          let dh = ""; res.donationList.forEach(d => dh += `<tr><td>${d.month=="Previous Arrears"?"Arrears":d.month}</td><td>₹${d.expected}</td><td>₹${d.paid}</td><td class='${d.balance>0?"text-danger":""}'>₹${d.balance}</td></tr>`);
+          document.getElementById('resDonRows').innerHTML = dh; document.getElementById('resDonTotalPending').innerText = "₹" + res.totalDonationPending;
+      } else document.getElementById('donationSection').style.display = 'none';
+
+    }).getStudentReport(adm);
+  }
+
+  function downloadPDF() {
+    var e = document.getElementById('pdfTemplate');
+    var opt = { margin: 10, filename: document.getElementById('resName').innerText + '_GradeCard.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+    e.style.width = '794px'; e.style.maxWidth = '794px';
+    html2pdf().set(opt).from(e).save().then(() => { e.style.width = 'auto'; });
+  }
+
+  function downloadJPG() {
+    var e = document.getElementById('pdfTemplate');
+    e.style.width = '794px'; e.style.maxWidth = '794px';
+    html2canvas(e, { scale: 2, useCORS: true }).then(canvas => {
+        var link = document.createElement("a"); link.download = document.getElementById('resName').innerText + ".jpg"; link.href = canvas.toDataURL("image/jpeg"); link.click();
+        e.style.width = 'auto';
+    });
+  }
+
+  // --- OFFLINE SUPPORT ---
+  function saveOffline(type, data) {
+    let cache = JSON.parse(localStorage.getItem('offline_data') || "[]");
+    cache.push({ type, data, time: Date.now() });
+    localStorage.setItem('offline_data', JSON.stringify(cache));
+  }
+
+  window.addEventListener('online', () => {
+    let cache = JSON.parse(localStorage.getItem('offline_data') || "[]");
+    if(cache.length == 0) return;
+    document.getElementById('networkAlert').innerText = "🔄 Syncing data...";
+    document.getElementById('networkAlert').className = "alert alert-info text-center fw-bold shadow-sm";
+    
+    let promises = cache.map((item, idx) => {
+        return fetch(API_URL, { method: 'POST', body: JSON.stringify({ method: item.type === 'marks' ? 'saveBulkMarks' : item.type === 'attendance' ? 'saveAttendanceBulk' : item.type === 'donation' ? 'saveDonationWide' : 'saveActivityPointsBulk', args: [item.data] }) });
+    });
+    Promise.all(promises).then(() => {
+        localStorage.removeItem('offline_data');
+        document.getElementById('networkAlert').innerText = "✅ Data Synced!";
+        document.getElementById('networkAlert').className = "alert alert-success text-center fw-bold shadow-sm";
+        setTimeout(() => document.getElementById('networkAlert').style.display='none', 3000);
+    });
+  });
+</script>
+</body>
+</html>
